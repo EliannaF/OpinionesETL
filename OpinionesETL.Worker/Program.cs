@@ -10,14 +10,19 @@ builder.Services.AddDbContext<OpinionesDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("OpinionesDb")));
 
 builder.Services.AddTransient<DimensionLoader>();
+builder.Services.AddTransient<FactLoader>();
 
 var host = builder.Build();
 
-// Carga de dimensiones del Data Warehouse (antes de arrancar el Worker)
 using (var scope = host.Services.CreateScope())
 {
-    var loader = scope.ServiceProvider.GetRequiredService<DimensionLoader>();
-    await loader.CargarTodoAsync();
+    // 1) Primero las dimensiones (los hechos dependen de sus llaves)
+    var dimensiones = scope.ServiceProvider.GetRequiredService<DimensionLoader>();
+    await dimensiones.CargarTodoAsync();
+
+    // 2) Después los hechos, leyendo los JSON de staging
+    var hechos = scope.ServiceProvider.GetRequiredService<FactLoader>();
+    await hechos.CargarTodoAsync();
 }
 
 host.Run();
